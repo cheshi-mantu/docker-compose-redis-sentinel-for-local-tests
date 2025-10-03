@@ -1,0 +1,57 @@
+services:
+# Redis Sentinel
+  redis-sentinel:
+    image: bitnamilegacy/redis-sentinel:6.2
+    container_name: redis-sentinel
+    environment:
+      REDIS_SENTINEL_PASSWORD: ${REDIS_SENTINEL_PASSWORD}
+      REDIS_MASTER_HOST: ${REDIS_MASTER_HOST}
+      REDIS_MASTER_PORT_NUMBER: ${REDIS_MASTER_PORT_NUMBER}
+      REDIS_MASTER_PASSWORD: ${REDIS_MASTER_PASSWORD}
+      REDIS_SENTINEL_QUORUM: ${REDIS_SENTINEL_QUORUM}
+      REDIS_MASTER_SET: ${REDIS_MASTER_SET}
+    ports:
+     - "26379:26379"
+    depends_on:
+      - redis-master
+      - redis-slave
+    restart: always
+    volumes:
+      - redis-sentinel-data:/data
+# Redis Master
+  redis-master:
+    image: bitnamilegacy/redis:6.2
+    container_name: redis-master
+    environment:
+      TZ: ${TZ}
+    ports:
+     - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_MASTER_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    command: redis-server --requirepass "${REDIS_MASTER_PASSWORD}" --bind 0.0.0.0 --dir /bitnami/redis/data
+    volumes:
+      - redis-master-data:/bitnami/redis/data
+# Redis Slave
+  redis-slave:
+    image: bitnamilegacy/redis:6.2
+    container_name: redis-slave
+    command: redis-server --port 6378 --slaveof ${REDIS_MASTER_HOST} ${REDIS_MASTER_PORT_NUMBER} --masterauth "${REDIS_MASTER_PASSWORD}" --requirepass "${REDIS_MASTER_PASSWORD}" --replica-announce-ip ${REDIS_MASTER_HOST} --dir /bitnami/redis/data
+    ports:
+     - "6378:6378"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_MASTER_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - redis-slave-data:/bitnami/redis/data
+    depends_on:
+      - redis-master
+
+volumes:
+  redis-master-data:
+  redis-slave-data:
+  redis-sentinel-data:
